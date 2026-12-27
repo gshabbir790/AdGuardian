@@ -1,0 +1,33 @@
+
+name: Cleanup Failed Workflow Runs
+
+on:
+  workflow_run:
+    workflows:
+      - Build AdGuardian APK
+    types:
+      - completed
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  delete-failed-run:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Delete failed workflow run
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runId = context.payload.workflow_run.id;
+
+            await github.rest.actions.deleteWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: runId
+            });
+
+            console.log(`Deleted failed workflow run: ${runId}`);
