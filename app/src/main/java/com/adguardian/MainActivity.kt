@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.VpnService
-import android.os.Bundle\nimport android.os.Handler\nimport android.os.Looper
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.*
 import java.io.BufferedReader
@@ -62,7 +64,7 @@ class MainActivity : Activity() {
         packageManager.getInstalledApplications(0).filter{it.packageName!=packageName&&packageManager.getLaunchIntentForPackage(it.packageName)!=null}
             .sortedBy{packageManager.getApplicationLabel(it).toString().lowercase()}.forEach{info->
                 appsBox.addView(CheckBox(this).apply{
-                    text="${packageManager.getApplicationLabel(info)}\\n${info.packageName}";textSize=13f;isChecked=selected.contains(info.packageName)
+                    text="${packageManager.getApplicationLabel(info)}\n${info.packageName}";textSize=13f;isChecked=selected.contains(info.packageName)
                     setOnCheckedChangeListener{_,checked->if(checked)selected.add(info.packageName)else selected.remove(info.packageName);Prefs.setSelected(this@MainActivity,selected)}
                 })
             }
@@ -104,7 +106,7 @@ class MainActivity : Activity() {
             }.setNegativeButton("Cancel",null).show()
     }
     private fun showLists(){
-        val text="ALLOW:\\n"+Prefs.allow(this).sorted().joinToString("\\n")+"\\n\\nBLOCK:\\n"+Prefs.block(this).sorted().joinToString("\\n")
+        val text="ALLOW:\n"+Prefs.allow(this).sorted().joinToString("\n")+"\n\nBLOCK:\n"+Prefs.block(this).sorted().joinToString("\n")
         AlertDialog.Builder(this).setTitle("Custom rules").setMessage(text.ifBlank{"No custom rules"}).setPositiveButton("OK",null).show()
     }
     private fun updateBlocklist(){

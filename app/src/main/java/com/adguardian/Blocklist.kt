@@ -22,7 +22,9 @@ object Blocklist {
         val h = normalize(host) ?: return false
         if (Prefs.allow(context).any { h == it || h.endsWith(".$it") }) return false
         if (Prefs.block(context).any { h == it || h.endsWith(".$it") }) return true
-        return (starter + downloaded).any { h == it || h.endsWith(".$it") }
+        // Look up each parent domain; merging and scanning the big list per query is very slow.
+        return generateSequence(h) { it.substringAfter('.', "").ifEmpty { null } }
+            .any { it in starter || it in downloaded }
     }
 
     fun setDownloaded(domains: Set<String>) { downloaded = domains }
