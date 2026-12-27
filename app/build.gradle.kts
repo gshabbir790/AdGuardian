@@ -6,7 +6,6 @@ plugins {
 android {
     namespace = "com.adguardian"
     compileSdk = 36
-    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.adguardian"
@@ -14,16 +13,6 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-
-        ndk {
-            abiFilters.addAll(
-                listOf(
-                    "arm64-v8a",
-                    "armeabi-v7a",
-                    "x86_64"
-                )
-            )
-        }
     }
 
     compileOptions {
@@ -33,12 +22,5 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
     }
 }
