@@ -19,7 +19,6 @@ class AdVpnService : VpnService() {
         private const val CHANNEL = "adguardian_protection"
         private const val TUN_DNS4 = "10.77.0.2"
         private const val TUN_DNS6 = "fd77:77::2"
-        private const val UPSTREAM_DNS = "1.1.1.1"
     }
     private var tun: ParcelFileDescriptor? = null
     private val running = AtomicBoolean(false)
@@ -88,6 +87,7 @@ class AdVpnService : VpnService() {
 }
 
 private object DnsPacket {
+    private const val UPSTREAM_DNS = "1.1.1.1"
     private val dns4 = byteArrayOf(10,77,0,2)
     private val dns6 = InetAddress.getByName("fd77:77::2").address
 
@@ -132,7 +132,7 @@ private object DnsPacket {
             s = DatagramSocket()
             if (!service.protect(s)) return null
             s.soTimeout = 3500
-            s.send(DatagramPacket(query, query.size, InetAddress.getByName("1.1.1.1"), 53))
+            s.send(DatagramPacket(query, query.size, InetAddress.getByName(UPSTREAM_DNS), 53))
             val buf = ByteArray(4096); val packet = DatagramPacket(buf, buf.size); s.receive(packet)
             var answer = packet.data.copyOf(packet.length)
             // Retry over TCP when upstream marks the UDP response as truncated.
