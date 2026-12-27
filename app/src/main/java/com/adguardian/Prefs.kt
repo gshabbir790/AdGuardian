@@ -26,8 +26,8 @@ object Prefs {
     fun setBlock(c: Context, v: Set<String>) { p(c).edit().putStringSet(BLOCK, v).apply() }
     fun blocked(c: Context) = p(c).getLong(BLOCKED, 0)
     fun allowed(c: Context) = p(c).getLong(ALLOWED, 0)
-    fun incBlocked(c: Context) { p(c).edit().putLong(BLOCKED, blocked(c)+1).apply() }
-    fun incAllowed(c: Context) { p(c).edit().putLong(ALLOWED, allowed(c)+1).apply() }
+    @Synchronized fun incBlocked(c: Context) { p(c).edit().putLong(BLOCKED, blocked(c)+1).apply() }
+    @Synchronized fun incAllowed(c: Context) { p(c).edit().putLong(ALLOWED, allowed(c)+1).apply() }
     fun resetStats(c: Context) { p(c).edit().putLong(BLOCKED,0).putLong(ALLOWED,0).apply() }
     fun lastUpdate(c: Context) = p(c).getLong(LAST_UPDATE, 0)
     fun setLastUpdate(c: Context, v: Long) { p(c).edit().putLong(LAST_UPDATE, v).apply() }

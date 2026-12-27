@@ -51,7 +51,7 @@ class MainActivity : Activity() {
         root.addView(button("BACKUP SETTINGS") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE,"adguardian-backup.json"),CREATE_BACKUP) })
         root.addView(button("RESTORE SETTINGS") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),RESTORE_BACKUP) })
         root.addView(TextView(this).apply {
-            text="Limitations: DNS-based filtering cannot remove every ad. IPv6 extension headers and app-originated TCP DNS interception are not supported in this build. TCP fallback is used when the upstream UDP DNS response is truncated. Some domains may cause false positives."
+            text="Limitations: DNS-based filtering cannot remove every ad. DNS over HTTPS/TLS, hard-coded resolvers and IPv6 extension headers are not filtered. TCP fallback is used when the upstream UDP DNS response is truncated. Some domains may cause false positives."
             textSize=11f;setTextColor(0xFF58666B.toInt());setPadding(0,10,0,0)
         })
         setContentView(root);updateStatus()

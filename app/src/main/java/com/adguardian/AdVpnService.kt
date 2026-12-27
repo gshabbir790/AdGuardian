@@ -9,6 +9,9 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.*
 import java.net.*
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -33,13 +36,14 @@ class AdVpnService : VpnService() {
         createChannel()
         startForeground(41, notification())
         try {
-            val b = Builder().setSession("AdGuardian DNS Filter").setMtu(1500)
+            val b = Builder().setSession("AdGuardian DNS Filter").setMtu(1500).setBlocking(true)
                 .addAddress("10.77.0.1", 32).addDnsServer(TUN_DNS4).addRoute(TUN_DNS4, 32)
                 .addAddress("fd77:77::1", 128).addDnsServer(TUN_DNS6).addRoute(TUN_DNS6, 128)
             if (Prefs.mode(this) == "individual") {
                 val chosen = Prefs.selected(this)
                 if (chosen.isEmpty()) { stopProtection(); return }
-                chosen.forEach { b.addAllowedApplication(it) }
+                // Skip uninstalled apps; with none left, stop rather than filter every app.
+                if (chosen.count { runCatching { b.addAllowedApplication(it) }.isSuccess } == 0) { stopProtection(); return }
             }
             tun = b.establish()
             if (tun == null) { stopProtection(); return }
@@ -55,13 +59,20 @@ class AdVpnService : VpnService() {
         val input = FileInputStream(fd.fileDescriptor)
         val output = FileOutputStream(fd.fileDescriptor)
         val packet = ByteArray(32767)
+        val pool = ThreadPoolExecutor(8, 8, 30, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(128),
+            ThreadPoolExecutor.DiscardPolicy())
+        val lock = Any()
+        val send: (ByteArray) -> Unit = { bytes -> synchronized(lock) { runCatching { output.write(bytes) } } }
+        val tcp = TcpDns(pool, { DnsPacket.answer(it, this) }, send)
         while (running.get()) {
             try {
                 val n = input.read(packet)
                 if (n <= 0) continue
-                DnsPacket.process(packet.copyOf(n), this)?.let { output.write(it) }
-            } catch (_: Exception) { if (!running.get()) break }
+                val p = packet.copyOf(n)
+                if (!tcp.handle(p)) pool.execute { runCatching { DnsPacket.process(p, this)?.let(send) } }
+            } catch (_: Exception) { break }
         }
+        pool.shutdownNow()
     }
 
     private fun stopProtection() {
@@ -100,6 +111,14 @@ private object DnsPacket {
         }
     }
 
+    fun answer(dns: ByteArray, service: VpnService): ByteArray? {
+        val host = parseName(dns) ?: return null
+        val blocked = Blocklist.isBlocked(service, host)
+        val response = if (blocked) nxdomain(dns) else forward(dns, service) ?: return null
+        if (blocked) Prefs.incBlocked(service) else Prefs.incAllowed(service)
+        return response
+    }
+
     private fun process4(p: ByteArray, service: VpnService): ByteArray? {
         if (p.size < 28) return null
         val ihl = (p[0].toInt() and 15) * 4
@@ -107,10 +126,7 @@ private object DnsPacket {
         val len = u16(p, ihl + 4)
         if (len < 8 || p.size < ihl + len || !p.copyOfRange(16,20).contentEquals(dns4)) return null
         val dns = p.copyOfRange(ihl+8, ihl+len)
-        val host = parseName(dns) ?: return null
-        val blocked = Blocklist.isBlocked(service, host)
-        val response = if (blocked) nxdomain(dns) else forward(dns, service) ?: return null
-        if (blocked) Prefs.incBlocked(service) else Prefs.incAllowed(service)
+        val response = answer(dns, service) ?: return null
         return response4(p, ihl, response)
     }
 
@@ -119,10 +135,7 @@ private object DnsPacket {
         val len = u16(p, 44)
         if (len < 8 || p.size < 40+len || !p.copyOfRange(24,40).contentEquals(dns6)) return null
         val dns = p.copyOfRange(48, 40+len)
-        val host = parseName(dns) ?: return null
-        val blocked = Blocklist.isBlocked(service, host)
-        val response = if (blocked) nxdomain(dns) else forward(dns, service) ?: return null
-        if (blocked) Prefs.incBlocked(service) else Prefs.incAllowed(service)
+        val response = answer(dns, service) ?: return null
         return response6(p, response)
     }
 
@@ -205,7 +218,7 @@ private object DnsPacket {
         pseudo[39]=17 // next header: UDP
         out.copyInto(pseudo,40,40,out.size) // UDP header + DNS payload
         pseudo[46]=0; pseudo[47]=0
-        val c=checksum(pseudo,0,pseudo.size);out[46]=(c ushr 8).toByte();out[47]=c.toByte()
+        val c=checksum(pseudo,0,pseudo.size);val v=if(c==0)65535 else c;out[46]=(v ushr 8).toByte();out[47]=v.toByte()
         return out
     }
     private fun checksum(b:ByteArray,off:Int,len:Int):Int {
