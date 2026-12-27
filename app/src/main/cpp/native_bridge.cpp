@@ -5,7 +5,7 @@ static std::atomic<bool> engine_requested{false};
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_adguardian_NativeTcpEngine_nativeStatus(JNIEnv* env, jobject) {
     const char* s = engine_requested.load()
-        ? "lwIP dependency configured; TUN/netif adapter not yet active"
+        ? "TUN/netif adapter not yet implemented"
         : "Native engine not started";
     return env->NewStringUTF(s);
 }
