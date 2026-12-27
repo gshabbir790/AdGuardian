@@ -8,6 +8,7 @@
     <application
         android:allowBackup="false"
         android:label="AdGuardian"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">
