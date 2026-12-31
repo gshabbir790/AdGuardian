@@ -17,6 +17,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      - name: Locate project (folders or uploaded ZIP)
+        run: |
+          mkdir -p /tmp/src
+          if [ -f app/build.gradle.kts ] && [ -f settings.gradle.kts ]; then
+            cp -r . /tmp/src/
+          else
+            ZIP=$(find . -maxdepth 2 -iname '*.zip' | head -n1)
+            [ -n "$ZIP" ] || { echo "::error::Upload the project ZIP or keep its folder structure"; exit 1; }
+            unzip -oq "$ZIP" -d /tmp/src
+          fi
+          GB=$(find /tmp/src -maxdepth 4 -path '*/app/build.gradle.kts' | head -n1)
+          [ -n "$GB" ] || { echo "::error::app/build.gradle.kts not found"; exit 1; }
+          echo "ROOT=${GB%/app/build.gradle.kts}" >> "$GITHUB_ENV"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -32,9 +46,7 @@ jobs:
         run: |
           sdkmanager --install \
             "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "ndk;27.2.12479018" \
-            "cmake;3.22.1"
+            "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
@@ -42,10 +54,11 @@ jobs:
           gradle-version: '8.13'
 
       - name: Build debug APK
+        working-directory: ${{ env.ROOT }}
         run: gradle :app:assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
           name: AdGuardian-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.ROOT }}/app/build/outputs/apk/debug/app-debug.apk
